@@ -2,6 +2,11 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Raise ``PointerToNowhere`` when a JSON Pointer attempts to traverse a string or another scalar value.
+
 v0.37.0
 -------
 

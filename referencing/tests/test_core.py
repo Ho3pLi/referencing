@@ -687,6 +687,38 @@ class TestResource:
         resolver = Registry().resolver()
         assert resource.pointer("", resolver=resolver).contents == contents
 
+    @pytest.mark.parametrize(
+        ("contents", "pointer"),
+        [
+            ("xyz", "/0"),
+            ("xyz", "/a"),
+            ("xyz", "/0/0"),
+            ("", "/0"),
+            (12, "/0"),
+            (1.5, "/0"),
+            (True, "/0"),
+            (None, "/0"),
+            ({"name": "xyz"}, "/name/0"),
+            (["xyz"], "/0/0"),
+        ],
+    )
+    def test_pointer_cannot_traverse_scalar(self, contents, pointer):
+        resource = Resource.opaque(contents)
+        with pytest.raises(exceptions.PointerToNowhere) as exc:
+            resource.pointer(pointer, resolver=Registry().resolver())
+        assert exc.value == exceptions.PointerToNowhere(
+            ref=pointer,
+            resource=resource,
+        )
+
+    @pytest.mark.parametrize("contents", ["xyz", "", 12, 1.5, True, None])
+    def test_root_pointer_to_scalar(self, contents):
+        resource = Resource.opaque(contents)
+        resolver = Registry().resolver()
+        resolved = resource.pointer("", resolver=resolver)
+        assert resolved.contents == contents
+        assert resolved.resolver is resolver
+
     def test_opaque(self):
         contents = {"foo": "bar"}
         assert Resource.opaque(contents) == Resource(
@@ -759,6 +791,17 @@ class TestResolver:
             resolver.lookup(ref)
         assert e.value == exceptions.PointerToNowhere(
             ref="/10",
+            resource=resource,
+        )
+
+    @pytest.mark.parametrize("contents", ["xyz", "", 12, 1.5, True, None])
+    def test_lookup_pointer_cannot_traverse_scalar(self, contents):
+        resource = Resource.opaque({"name": contents})
+        resolver = Registry().resolver_with_root(resource)
+        with pytest.raises(exceptions.PointerToNowhere) as exc:
+            resolver.lookup("#/name/0")
+        assert exc.value == exceptions.PointerToNowhere(
+            ref="/name/0",
             resource=resource,
         )
 
